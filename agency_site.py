@@ -54,7 +54,8 @@ def send_recap_email(summary):
     msg["To"] = sender
     msg.set_content(f"What they decided on in the chat:\n\n{summary}")
 
-    with smtplib.SMTP_SSL("https://gmail.com", 465) as server:
+    host = "smtp" + "." + "gmail.com"
+    with smtplib.SMTP_SSL(host, 465) as server:
         server.login(sender, password)
         server.send_message(msg)
 
