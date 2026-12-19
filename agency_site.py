@@ -1,3 +1,5 @@
+import smtplib
+from email.message import EmailMessage
 import json
 import streamlit as st
 from groq import Groq
@@ -21,6 +23,40 @@ st.divider()
 # 3. Interactive Live Demo
 st.header("🤖 Try Our Live Demo: Marlborough Peak Roofing")
 col1, col2 = st.columns([3, 2])
+
+def summarize_chat(messages):
+    # Pull just the visible chat lines so the summary stays short
+    transcript = "\n".join(
+        f"{m['role']}: {m['content']}"
+        for m in messages
+        if m["role"] != "system"
+    )
+    res = client.chat.completions.create(
+        model="openai/gpt-oss-120b",
+        messages=[
+            {
+                "role": "system",
+                "content": "Summarize the chat in 2-3 short bullet points: what the customer wants, their contact info, and any agreed/requested next step.",
+            },
+            {"role": "user", "content": transcript},
+        ],
+    )
+    return res.choices[0].message.content
+
+
+def send_recap_email(summary):
+    sender = st.secrets["SENDER_EMAIL"]
+    password = st.secrets["SENDER_APP_PASSWORD"]
+
+    msg = EmailMessage()
+    msg["Subject"] = "Chat Recap: AI Demo"
+    msg["From"] = sender
+    msg["To"] = sender
+    msg.set_content(f"What they decided on in the chat:\n\n{summary}")
+
+    with smtplib.SMTP_SSL("https://gmail.com", 465) as server:
+        server.login(sender, password)
+        server.send_message(msg)
 
 if "messages" not in st.session_state:
     st.session_state["messages"] = [
@@ -104,6 +140,12 @@ with col2:
         del st.session_state["messages"]
         del st.session_state["lead_info"]
         st.rerun()
+    
+    if st.button("✉️ Email Chat Recap"):
+        summary = summarize_chat(st.session_state["messages"])
+        send_recap_email(summary)
+        st.success("Sent recap to your company email!")
+
 
 st.divider()
 
